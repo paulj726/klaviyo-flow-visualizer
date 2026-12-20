@@ -2,3 +2,11 @@
 node_modules/
 .env
 .DS_Store
+
+# Secrets and local settings (never commit these; the repo is public)
+.env.*
+!.env.example
+*service-account*.json
+*-credentials.json
+*api-key*
+.claude/settings.local.json
