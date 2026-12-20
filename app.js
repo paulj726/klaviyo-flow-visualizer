@@ -295,29 +295,51 @@ function updateLastRefreshed() {
     document.getElementById('lastUpdated').textContent = formatted;
 }
 
+// Escape text before it goes into an innerHTML template. Flow and email names
+// come from Klaviyo and tags are typed by users, so neither is trusted HTML.
+function escapeHtml(value) {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+// Only allow http(s) links and image sources (blocks javascript: URLs that
+// could come from tampered localStorage data).
+function safeUrl(value) {
+    try {
+        const url = new URL(String(value), window.location.origin);
+        return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : '';
+    } catch (e) {
+        return '';
+    }
+}
+
 // Render all flows
 function renderFlows() {
     const container = document.getElementById('flowsContainer');
     const filteredFlows = filterFlows(flowsData.flows);
     
     container.innerHTML = filteredFlows.map(flow => `
-        <div class="flow-row">
+        <div class="flow-row" data-flow-id="${escapeHtml(flow.id)}">
             <div class="flow-header">
                 <div class="flow-title">
-                    <h2>${flow.name}</h2>
-                    <span class="flow-badge ${flow.status}">${flow.status}</span>
-                    <span class="flow-type">${flow.type}</span>
+                    <h2>${escapeHtml(flow.name)}</h2>
+                    <span class="flow-badge ${escapeHtml(flow.status)}">${escapeHtml(flow.status)}</span>
+                    <span class="flow-type">${escapeHtml(flow.type)}</span>
                 </div>
                 <div class="flow-actions">
-                    <a href="${flow.klaviyoUrl}" target="_blank" class="btn btn-primary">
+                    <a href="${escapeHtml(safeUrl(flow.klaviyoUrl))}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
                         Edit in Klaviyo →
                     </a>
-                    <button class="btn btn-secondary" onclick="collapseFlow('${flow.id}')">
+                    <button class="btn btn-secondary" onclick="collapseFlow(this.closest('.flow-row').dataset.flowId)">
                         Collapse
                     </button>
                 </div>
             </div>
-            <div class="emails-container" id="flow-${flow.id}">
+            <div class="emails-container" id="flow-${escapeHtml(flow.id)}">
                 ${renderEmails(flow.emails)}
             </div>
         </div>
@@ -328,12 +350,13 @@ function renderFlows() {
 function renderEmails(emails) {
     let html = '';
     emails.forEach((email, index) => {
+        const screenshotUrl = email.screenshotUrl ? safeUrl(email.screenshotUrl) : '';
         html += `
-            <div class="email-card" data-email-id="${email.id}" data-tags="${email.tags.join(',')}">
+            <div class="email-card" data-email-id="${escapeHtml(email.id)}" data-tags="${escapeHtml(email.tags.join(','))}">
                 <div class="email-number">${index + 1}</div>
-                <div class="email-preview" onclick="showPreview('${email.id}', '${email.screenshotUrl || ''}')">
-                    ${email.screenshotUrl ?
-                        `<img src="${email.screenshotUrl}" alt="${email.name}" style="width: 100%; height: 100%; object-fit: cover;">` :
+                <div class="email-preview" data-screenshot-url="${escapeHtml(screenshotUrl)}" onclick="showPreview(this.closest('.email-card').dataset.emailId, this.dataset.screenshotUrl)">
+                    ${screenshotUrl ?
+                        `<img src="${escapeHtml(screenshotUrl)}" alt="${escapeHtml(email.name)}" style="width: 100%; height: 100%; object-fit: cover;">` :
                         `<div class="email-placeholder">
                             📧 Click to view preview<br>
                             <small>(Generating screenshot...)</small>
@@ -341,24 +364,24 @@ function renderEmails(emails) {
                     }
                 </div>
                 <div class="email-info">
-                    <div class="email-name">${email.name}</div>
-                    <div class="email-delay">⏱️ ${email.delay}</div>
+                    <div class="email-name">${escapeHtml(email.name)}</div>
+                    <div class="email-delay">⏱️ ${escapeHtml(email.delay)}</div>
                 </div>
                 <div class="email-tags">
-                    ${email.tags.map(tag => `<span class="tag ${tag}">${tag}</span>`).join('')}
-                    <button class="add-tag" onclick="addTag('${email.id}')">+ Add Tag</button>
+                    ${email.tags.map(tag => `<span class="tag ${escapeHtml(tag)}">${escapeHtml(tag)}</span>`).join('')}
+                    <button class="add-tag" onclick="addTag(this.closest('.email-card').dataset.emailId)">+ Add Tag</button>
                 </div>
                 <div class="email-metrics">
                     <div class="metric">
-                        <div class="metric-value">${email.metrics.openRate}%</div>
+                        <div class="metric-value">${escapeHtml(email.metrics.openRate)}%</div>
                         <div class="metric-label">Open</div>
                     </div>
                     <div class="metric">
-                        <div class="metric-value">${email.metrics.clickRate}%</div>
+                        <div class="metric-value">${escapeHtml(email.metrics.clickRate)}%</div>
                         <div class="metric-label">Click</div>
                     </div>
                     <div class="metric">
-                        <div class="metric-value">${email.metrics.conversionRate}%</div>
+                        <div class="metric-value">${escapeHtml(email.metrics.conversionRate)}%</div>
                         <div class="metric-label">Conv</div>
                     </div>
                 </div>
