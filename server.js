@@ -11,6 +11,17 @@ const limiter = rateLimit({
   standardHeaders: true, // Return rate limit info in the `RateLimit-*` headers
   legacyHeaders: false,  // Disable the `X-RateLimit-*` headers
 });
+
+// Stricter limiter for /api/flows: each call fans out into many Klaviyo
+// (and optionally screenshot API) requests, so cap it per IP.
+const flowsLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+const app = express();
 const PORT = process.env.PORT || 3000;
 const KLAVIYO_API_KEY = process.env.KLAVIYO_API_KEY;
 const HCTI_USER_ID = process.env.HCTI_USER_ID;
@@ -19,11 +30,15 @@ const HCTI_API_KEY = process.env.HCTI_API_KEY;
 // Middleware
 app.use(cors());
 app.use(express.json());
-app.use(express.static(__dirname));
 
-// Serve the main page
+// Serve only the two front-end files. Serving the whole project folder with
+// express.static would also expose server code, docs and any key file that
+// happens to sit next to them.
 app.get('/', limiter, (req, res) => {
     res.sendFile(path.join(__dirname, 'index.html'));
+});
+app.get('/app.js', limiter, (req, res) => {
+    res.sendFile(path.join(__dirname, 'app.js'));
 });
 
 // Helper function to fetch from Klaviyo API
@@ -130,7 +145,7 @@ function mapFlowType(flow) {
 }
 
 // API endpoint to get flows data from Klaviyo
-app.get('/api/flows', async (req, res) => {
+app.get('/api/flows', flowsLimiter, async (req, res) => {
     try {
         // Check if API key is configured
         if (!KLAVIYO_API_KEY) {
