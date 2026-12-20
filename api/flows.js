@@ -47,8 +47,12 @@ async function fetchFlowMessages(actionId, apiKey) {
 function mapFlowType(flow) {
     const name = flow.attributes?.name?.toLowerCase() || '';
     if (name.includes('welcome')) return 'welcome';
+    // Check browse and back-in-stock before the broader 'abandon' / 'back'
+    // matches, or "Browse Abandonment" lands in abandoned-cart and
+    // "Back in Stock" lands in winback.
+    if (name.includes('browse')) return 'browse-abandonment';
+    if (name.includes('back in stock')) return 'back-in-stock';
     if (name.includes('abandon') || name.includes('cart')) return 'abandoned-cart';
-    if (name.includes('browse') || name.includes('abandonment')) return 'browse-abandonment';
     if (name.includes('win') || name.includes('back')) return 'winback';
     if (name.includes('post')) return 'post-purchase';
     return 'custom';
